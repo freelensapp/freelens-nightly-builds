@@ -118,7 +118,10 @@ This repository uses [Trunk](https://docs.trunk.io/cli) to aggregate all
 linters and formatters. The enabled tools are defined in `.trunk/trunk.yaml`:
 
 - `actionlint` — GitHub Actions workflow linting, from the maintained fork
-  `kjanat/actionlint` (see `downloads` in `.trunk/trunk.yaml`)
+  `kjanat/actionlint` (see `downloads` in `.trunk/trunk.yaml`). It does not
+  run shellcheck on the scripts of `run:` steps: its definition in
+  `.trunk/trunk.yaml` keeps the PATH of the environment, where shellcheck
+  is, away from it.
 - `biome` — formats JSON, Markdown and YAML, and lints Markdown and YAML
   (config: `biome.jsonc`), the same as upstream `freelensapp/freelens`
 - `shellcheck` + `shfmt` — shell scripts (config: `.shellcheckrc`)

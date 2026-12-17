@@ -36,6 +36,14 @@ downloads:
 # This is the section where you manage your linters. (https://docs.trunk.io/check/configuration)
 lint:
   definitions:
+    # The plugin puts the PATH of the environment after the linter's own
+    # directory, so actionlint finds shellcheck and pyflakes there and runs
+    # them on the scripts of `run:` steps. Its own directory alone keeps them
+    # out: the scripts of the workflows are not checked by shellcheck.
+    - name: actionlint
+      environment:
+        - name: PATH
+          list: ["${linter}"]
     # shfmt ignores .editorconfig when it is given any formatting flag, and
     # the plugin passes `-s`, so it would indent with tabs regardless of
     # indent_style. Run it without flags; `simplify = true` in .editorconfig
