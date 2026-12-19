@@ -406,7 +406,7 @@ jobs:
         if: needs.parse.outputs.is-fork != 'true'
         uses: jdx/mise-action@v5
         with:
-          version: 2026.12.11 # datasource=github-releases depName=jdx/mise
+          version: 2026.12.13 # datasource=github-releases depName=jdx/mise
           working_directory: tmp/freelens
           install_args: pnpm
           cache: false
@@ -480,7 +480,7 @@ jobs:
         if: needs.parse.outputs.is-fork != 'true'
         uses: jdx/mise-action@v5
         with:
-          version: 2026.12.11 # datasource=github-releases depName=jdx/mise
+          version: 2026.12.13 # datasource=github-releases depName=jdx/mise
           cache: false
         timeout-minutes: 5
         continue-on-error: true
@@ -819,7 +819,7 @@ jobs:
       - name: Set up pnpm
         uses: jdx/mise-action@v5
         with:
-          version: 2026.12.11 # datasource=github-releases depName=jdx/mise
+          version: 2026.12.13 # datasource=github-releases depName=jdx/mise
           working_directory: tmp/freelens
           install_args: pnpm
           cache: false
