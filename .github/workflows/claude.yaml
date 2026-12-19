@@ -399,10 +399,18 @@ jobs:
           node-version-file: tmp/freelens/.nvmrc
           package-manager-cache: false
 
-      - name: Setup pnpm
+      # pnpm comes from mise, with the mise.toml and mise.lock of the upstream
+      # checkout, so that its version is the one upstream pins. No cache, as
+      # for the mise of this repository below.
+      - name: Set up pnpm
         if: needs.parse.outputs.is-fork != 'true'
-        working-directory: tmp/freelens
-        run: corepack enable
+        uses: jdx/mise-action@v5
+        with:
+          version: 2026.12.11 # datasource=github-releases depName=jdx/mise
+          working_directory: tmp/freelens
+          install_args: pnpm
+          cache: false
+        timeout-minutes: 5
 
       - name: Get pnpm cache directory
         if: needs.parse.outputs.is-fork != 'true'
@@ -805,9 +813,17 @@ jobs:
           node-version-file: tmp/freelens/.nvmrc
           package-manager-cache: false
 
-      - name: Setup pnpm
-        working-directory: tmp/freelens
-        run: corepack enable
+      # pnpm comes from mise, with the mise.toml and mise.lock of the upstream
+      # checkout, so that its version is the one upstream pins. No cache, as
+      # for the mise of this repository below.
+      - name: Set up pnpm
+        uses: jdx/mise-action@v5
+        with:
+          version: 2026.12.11 # datasource=github-releases depName=jdx/mise
+          working_directory: tmp/freelens
+          install_args: pnpm
+          cache: false
+        timeout-minutes: 5
 
       - name: Install pnpm dependencies
         id: install-pnpm

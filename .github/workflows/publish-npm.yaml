@@ -45,13 +45,14 @@ jobs:
           repository: freelensapp/freelens
           ref: main
 
-      # yq comes from mise so that its version has a single source (mise.toml)
-      # and the download is verified against mise.lock.
+      # yq and pnpm come from mise, with the mise.toml and mise.lock of the
+      # upstream checkout, so that their versions are the ones upstream pins and
+      # the downloads are verified against its lock.
       - name: Set up mise
         uses: jdx/mise-action@v5
         with:
           version: 2026.12.11 # datasource=github-releases depName=jdx/mise
-          install_args: yq
+          install_args: yq pnpm
 
       # The same version as the binary packages, computed the same way as in
       # release-nightly.yaml.
@@ -122,10 +123,6 @@ jobs:
         run: |
           yq -pj -oj -i ".version = \"$version\"" packages/extensions/package.json
           yq -pj -oj -i '.repository.url = "git+https://github.com/freelensapp/freelens-nightly-builds.git"' packages/extensions/package.json
-
-      - name: Setup pnpm
-        if: steps.published.outputs.exists != 'true'
-        run: corepack enable
 
       - name: Disable pre post scripts for pnpm
         if: steps.published.outputs.exists != 'true'

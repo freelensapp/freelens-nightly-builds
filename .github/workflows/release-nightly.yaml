@@ -178,24 +178,22 @@ jobs:
         id: current_revision
         run: echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
 
-      # yq comes from mise so that its version has a single source (mise.toml)
-      # and the download is verified against mise.lock. It replaces the manual
-      # per-platform yq download and works the same on every runner, including
-      # the windows-11-arm image where winget/choco is unavailable.
+      # yq and pnpm come from mise, with the mise.toml and mise.lock of the
+      # upstream checkout, so that the build uses the versions upstream pins and
+      # the downloads are verified against its lock. It also works the same on
+      # every runner, including the windows-11-arm image where winget/choco is
+      # unavailable.
       - name: Set up mise
         uses: jdx/mise-action@v5
         with:
           version: 2026.12.11 # datasource=github-releases depName=jdx/mise
-          install_args: yq
+          install_args: yq pnpm
 
       - name: Setup node
         uses: actions/setup-node@v7
         with:
           node-version-file: .nvmrc
           package-manager-cache: false
-
-      - name: Setup pnpm
-        run: corepack enable
 
       - name: Get pnpm cache directory
         shell: bash
@@ -923,9 +921,22 @@ jobs:
           os="${{ matrix.os }}"
           arch="${{ matrix.arch == 'x64' && 'amd64' || matrix.arch }}"
           out="freelens/dist/${{ github.event.repository.name }}-${os}-${arch}-prod-packages.json"
+          # electron is a devDependency, as nothing imports the package at
+          # runtime, so the production tree leaves it out. electron-builder packs
+          # its binary into every build all the same, and a scan derives the Node
+          # embedded in it from this version, so it is listed too. The version is
+          # read from the installed package, so it follows every update of the
+          # catalog.
+          electron=$(cd freelens && node -p '
+            const fs = require("node:fs");
+            const path = require("node:path");
+            const dir = path.dirname(fs.realpathSync(require.resolve("electron/package.json")));
+            `electron@${require("electron/package.json").version}\t${path.relative(path.resolve(".."), dir).split(path.sep).join("/")}`
+          ')
           (
             cd "$deploy_dir"
             printf 'key\tvalue\n'
+            printf '%s\n' "$electron"
             for d in node_modules/.pnpm/*/; do
               d="${d#node_modules/.pnpm/}"
               d="${d%/}"
@@ -1053,7 +1064,7 @@ jobs:
       - make-draft-release
       - build-app
 
-    runs-on: macos-26
+    runs-on: macos-26 # datasource=github-runners
 
     steps:
       - name: Download PKGs
