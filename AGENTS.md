@@ -79,7 +79,7 @@ workflows, shell scripts, and packaging metadata.
 - **`.github/claude/ci-agent.md`** — the rules for the agent running in the
   Claude workflows (see "GitHub Actions (Claude Code Action) Rules")
 - **`.github/claude/tool-log.sh`** — the hook of the Claude workflows that
-  prints one line per tool call of the agent to the log of the job
+  prints the tool calls and the messages of the agent to the log of the job
 - **`.github/scripts/`** — helper scripts (e.g. `pinentry.sh` for GPG, and
   `claude-usage.mjs` for the usage of the Claude agent, see "Usage of the
   Workflow Agent")
@@ -194,7 +194,7 @@ The trigger text may also carry `[model:<alias>]`, `[effort:<level>]` and
 the runner for that run (see the `parse` job for the accepted aliases). They are
 only read from the triggering text.
 
-The default model is `claude-opus-5-5[1m]` (Opus 5.5 with the 1M-token
+The default model is `claude-opus-5-6[1m]` (Opus 5.6 with the 1M-token
 context) and it runs at `high` effort. Naming a model explicitly drops that
 default: the run then uses the CLI default effort unless `[effort:...]` also
 says otherwise. Accepted levels are `low`, `medium`, `high`, `xhigh` and
