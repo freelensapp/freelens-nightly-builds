@@ -49,6 +49,14 @@ workflows, shell scripts, and packaging metadata.
     (scheduled daily at 02:00 UTC and on demand). A pull request to `main`
     that changes this file runs the build without publishing anything. A push
     to `main` does not trigger it.
+    Both macOS builds and the stapling run on Intel runners, because the arm64
+    ones are often out of capacity: a job that waits 15 minutes for a runner
+    is cancelled ("The job was not acquired by Runner"). The arm64 app is
+    cross-compiled, which works because `node-pty`, the only native module,
+    ships prebuilds for both architectures. `DOWNLOAD_ALL_ARCHITECTURES` makes
+    upstream fetch the arm64 `kubectl`, `helm` and `freelens-k8s-proxy` too,
+    and a step checks the architecture of every binary in the app. Caches are
+    keyed by `matrix.arch`, never by `runner.arch`, which is the same for both.
   - `release-apt-repository.yaml` — builds, signs and uploads the APT
     repository index files to the latest release after every successful run
     of `release-nightly.yaml` on `main` (unless that release already has
