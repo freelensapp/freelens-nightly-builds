@@ -130,7 +130,9 @@ jobs:
             os: linux
             arch: arm64
 
-          - runs-on: macos-26 # datasource=github-runners
+          # Cross-compiled on Intel: the arm64 macOS runners are often out of
+          # capacity, and a job that gets none within 15 minutes is cancelled.
+          - runs-on: macos-26-intel # datasource=github-runners
             os: macos
             arch: arm64
 
@@ -154,6 +156,10 @@ jobs:
 
     env:
       DO_NOT_TRACK: "1"
+      # kubectl, helm and freelens-k8s-proxy are otherwise downloaded for the
+      # architecture of the runner only, which is not the one macOS arm64 is
+      # built for.
+      DOWNLOAD_ALL_ARCHITECTURES: ${{ matrix.os == 'macos' && matrix.arch == 'arm64' }}
       ELECTRON_BUILDER_CACHE: ${{ github.workspace }}/.cache/electron-builder
       # The Syft that creates the SBOMs. anchore/sbom-action@v0 defaults to an
       # older one, without the Go symbol capture a vulnerability scan needs
@@ -199,7 +205,12 @@ jobs:
         shell: bash
         run: echo "pnpm_cache_dir=$(pnpm store path)" >> ${GITHUB_ENV}
 
+      # The restore takes up to 7 minutes on the Intel macOS runners, and has
+      # hung there until the runner was lost. The cache is only an
+      # optimization, so give up on it rather than on the build.
       - name: Use pnpm cache
+        timeout-minutes: 15
+        continue-on-error: true
         uses: actions/cache@v6
         with:
           path: ${{ env.pnpm_cache_dir }}
@@ -277,9 +288,9 @@ jobs:
         uses: actions/cache/restore@v6
         with:
           path: freelens/binaries
-          key: ${{ runner.os }}-${{ runner.arch }}-binaries-${{ hashFiles('freelens/binaries.lock.json') }}
+          key: ${{ matrix.os }}-${{ matrix.arch }}-binaries-${{ hashFiles('freelens/binaries.lock.json') }}
           restore-keys: |
-            ${{ runner.os }}-${{ runner.arch }}-binaries-
+            ${{ matrix.os }}-${{ matrix.arch }}-binaries-
 
       - name: Tweak package for nightly build
         shell: bash
@@ -314,6 +325,7 @@ jobs:
         working-directory: freelens
         env:
           electron_config_cache: ${{ env.electron_cache_dir }}
+          ELECTRON_INSTALL_ARCH: ${{ matrix.arch }}
         run: node "$(node -p "require.resolve('electron/install.js')")"
 
       # Without known checksums, @electron/get downloads SHASUMS256.txt from
@@ -414,6 +426,41 @@ jobs:
           CSC_INSTALLER_LINK: ${{ secrets.CSC_INSTALLER_LINK }}
           CSC_INSTALLER_KEY_PASSWORD: ${{ secrets.CSC_INSTALLER_KEY_PASSWORD }}
           DEBUG: electron-builder,electron-builder:*
+
+      # Nothing here starts the app, so a binary of the runner's architecture
+      # in a cross-compiled build would only fail for the user.
+      - name: Verify architecture of binaries (macOS)
+        if: runner.os == 'macOS'
+        shell: bash
+        run: |
+          set -eo pipefail
+          shopt -s nullglob
+          apps=(freelens/dist/mac*/*.app)
+          if [[ ${#apps[@]} -eq 0 ]]; then
+            echo "No .app under freelens/dist" >&2
+            exit 1
+          fi
+          status=0
+          for app in "${apps[@]}"; do
+            found=0
+            while IFS= read -r -d '' f; do
+              file -b "$f" | grep -q '^Mach-O' || continue
+              found=$((found + 1))
+              archs=$(lipo -archs "$f")
+              echo "$archs ${f#"$app"/}"
+              if [[ " $archs " != *" $EXPECTED_ARCH "* ]]; then
+                echo "::error::${f#"$app"/} is built for $archs, not for $EXPECTED_ARCH"
+                status=1
+              fi
+            done < <(find "$app" -type f -print0)
+            if [[ $found -eq 0 ]]; then
+              echo "::error::No binaries in $app"
+              status=1
+            fi
+          done
+          exit $status
+        env:
+          EXPECTED_ARCH: ${{ matrix.arch == 'x64' && 'x86_64' || matrix.arch }}
 
       # Guards the oldest macOS the build runs on, which the runner image does
       # not decide: LSMinimumSystemVersion comes from Electron, and minos is
@@ -1057,14 +1104,15 @@ jobs:
     # the build.
     #
     # It needs no Apple credentials: the ticket is public, looked up by the
-    # code directory hash. An arm64 runner staples the x64 PKG just as well.
+    # code directory hash. A runner of either architecture staples both PKGs,
+    # so it runs on Intel, as arm64 is often out of capacity (see build-app).
     if: github.ref_name == 'main' && github.event_name != 'pull_request'
 
     needs:
       - make-draft-release
       - build-app
 
-    runs-on: macos-26 # datasource=github-runners
+    runs-on: macos-26-intel # datasource=github-runners
 
     steps:
       - name: Download PKGs
